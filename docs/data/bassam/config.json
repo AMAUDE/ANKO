@@ -60,5 +60,23 @@
    ]
   }
  },
- "couches": []
+ "couches": [
+  {
+   "id": "limites",
+   "nom": "Limites des lotissements",
+   "groupe": "Limites",
+   "ordre": 1,
+   "fichier": "limites_lotissements.geojson",
+   "type": "polygone",
+   "couleur": "#0f2a43",
+   "opacite": 0,
+   "epaisseur": 1.6,
+   "champs_info": [
+    "lotissement",
+    "source",
+    "nb_lots",
+    "surface_ha"
+   ]
+  }
+ ]
 }
