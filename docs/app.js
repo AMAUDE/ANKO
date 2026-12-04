@@ -371,7 +371,7 @@ function overviewHTML(){
   return `
   <div class="sec"><div class="kpi kpi-loc"><b>${plans.length}</b><span>lotissement${plans.length>1?'s':''} à ${esc(LOC?LOC.nom:'')}</span></div></div>
   <div class="sec"><h3>Rechercher un lotissement</h3><input type="search" id="q" aria-label="Rechercher un lotissement par nom ou code-barre" placeholder="Nom du lotissement ou code-barre…" value="${esc(S.q)}" autocomplete="off"></div>
-  <div class="sec"><div class="sech"><h3>${esc(CFG.categories.type.titre)}</h3>${resetBtn()}</div><div class="chips" id="fTypes">${[0,1,2].map(i=>`<button class="chip ${S.types.has(i)?'on':''}" aria-pressed="${S.types.has(i)}" data-t="${i}"><i style="background:${TYPE_COL[i]}"></i>${TYPE_LAB[i]} <b>${nT[i]}</b></button>`).join('')}</div></div>
+  <div class="sec"><details class="boite" id="dTypes" ${S.typesOuv?'open':''}><summary class="bh">${esc(CFG.categories.type.titre)}${S.types.size?' · '+[...S.types].map(i=>esc(TYPE_LAB[i])).join(', '):''}<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary><div class="tbx">${filtresActifs()?`<div class="sech" style="justify-content:flex-end">${resetBtn()}</div>`:''}<div class="chips" id="fTypes">${[0,1,2].map(i=>`<button class="chip ${S.types.has(i)?'on':''}" aria-pressed="${S.types.has(i)}" data-t="${i}"><i style="background:${TYPE_COL[i]}"></i>${TYPE_LAB[i]} <b>${nT[i]}</b></button>`).join('')}</div></div></details></div>
   ${S.sel?detailHTML():''}
   <div class="sec"><div class="boite ${S.liste||S.q?'ouverte':''}" id="boite"><button class="bh" id="bh" aria-expanded="${!!(S.liste||S.q)}" aria-controls="list"><span id="lh">Lotissements</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><div class="list" id="list"></div></div></div>`;
 }
@@ -493,6 +493,7 @@ function bindSide(){
   const bh=$('#bh');if(bh)bh.onclick=()=>{S.liste=!$('#boite').classList.contains('ouverte');$('#boite').classList.toggle('ouverte',S.liste);bh.setAttribute('aria-expanded',S.liste)};
   const fp=$('#fPaire');if(fp)fp.onclick=e=>{const b=e.target.closest('button');if(!b)return;S.paire=S.paire===b.dataset.pa?null:b.dataset.pa;renderSide();applyMap()};
   const fn=$('#fNat');if(fn)fn.onclick=e=>{const b=e.target.closest('button');if(!b)return;S.nat=S.nat===b.dataset.na?null:b.dataset.na;renderSide();applyMap()};
+  const dt=$('#dTypes');if(dt)dt.ontoggle=()=>{S.typesOuv=dt.open};
   const ft=$('#fTypes');if(ft)ft.onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=+b.dataset.t;S.types.has(t)?S.types.delete(t):S.types.add(t);renderSide();applyMap()};
   const fa=$('#fArr');if(fa)fa.onclick=e=>{const b=e.target.closest('button');if(!b)return;S.arr=b.dataset.a;renderSide();applyMap()};
   const fd=$('#fCdir');if(fd)fd.onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=+b.dataset.s;S.cdir=S.cdir===t?null:t;renderSide();applyMap()};
