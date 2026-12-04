@@ -30,7 +30,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 
 /* ====== état ====== */
-const S={mode:'overview',q:'',types:new Set([0,1,2]),arr:'all',srcs:new Set([0,1,2]),confs:new Set([0,1,2]),sel:null,zone:null,counts:{}};
+const S={mode:'overview',q:'',types:new Set(),arr:'all',srcs:new Set([0,1,2]),confs:new Set([0,1,2]),sel:null,zone:null,counts:{}};
 let plans=[],byId={},zones=[],map,loaded=false;
 let LOC=null,PFX='',DOSSIER='';
 
@@ -69,7 +69,7 @@ function changerLocalite(id){
   if(map){map.remove();map=null}
   loaded=false;plans=[];byId={};zones=[];cmtTarget=null;
   for(const k of Object.keys(COUCHES_VIS))delete COUCHES_VIS[k];
-  Object.assign(S,{mode:'overview',q:'',types:new Set([0,1,2]),arr:'all',srcs:new Set([0,1,2]),confs:new Set([0,1,2]),sel:null,zone:null,paire:null,nat:null});
+  Object.assign(S,{mode:'overview',q:'',types:new Set(),arr:'all',srcs:new Set([0,1,2]),confs:new Set([0,1,2]),sel:null,zone:null,paire:null,nat:null});
   $('#side').innerHTML='';$('#legend').innerHTML='';$('#couches').hidden=true;$('#couches').innerHTML='';hint('');
   const ld=$('#loader');ld.textContent='Chargement de '+(id||'')+'…';ld.style.display='';
   boot(id);
@@ -217,7 +217,7 @@ function ajouterCouches(){
 }
 /* Couches de base (toujours présentes) : chaque case masque la couche correspondante, quel que soit l'onglet. */
 const BASE=[
-  {id:'lots',nom:'Lots',couleur:'#2e9e6b',calques:['lots-fill','chev-lots']},
+  {id:'lots',nom:'Lots',couleur:'#1f6fd1',calques:['lots-fill','chev-lots']},
   {id:'contours',nom:'Contours des lots',couleur:'#ffffff',bord:true,calques:['lots-line','chev-lots-line']},
   {id:'noms',nom:'Noms des lotissements',couleur:'#0f2a43',texte:true,calques:['labels']},
   {id:'zones',nom:'Zones de chevauchement',couleur:RED,calques:['zones-fill','zones-line','zone-sel']}
@@ -256,7 +256,7 @@ function matches(p,ignoreQ){
   if(!ignoreQ&&S.q&&!p.k.includes(norm(S.q)))return false;
   if(S.mode==='direction')return S.srcs.has(p.s);
   if(S.mode==='conf')return S.confs.has(p.cf);
-  if(!S.types.has(p.t))return false;
+  if(S.types.size&&!S.types.has(p.t))return false;
   if(S.arr==='avec'&&!p.a)return false;
   if(S.arr==='sans'&&p.a)return false;
   return true;
@@ -265,13 +265,16 @@ function visibleIds(){
   if(S.sel)return [S.sel];
   return plans.filter(p=>matches(p,true)&&(!S.q||matches(p))).map(p=>p.id);
 }
+/* Vue d'ensemble : couleur unique (bleu) ; le type de plan apparaît quand on clique un type ou un lotissement */
+const BLEU='#1f6fd1';
+function typeVisible(){return S.types.size>0||!!S.sel}
 function applyMap(){
   if(!loaded)return;
   const ids=visibleIds();
   const flt=ids.length?['in',['get','p'],['literal',ids]]:['==',1,0];
   const dir=S.mode==='direction',cnf=S.mode==='conf';
   map.setFilter('lots-fill',flt);map.setFilter('labels',flt);
-  map.setPaintProperty('lots-fill','fill-color',cnf?['match',['get','c'],1,CONF_COL[1],0,CONF_COL[0],CONF_COL[2]]:dir?['match',['get','s'],0,SRC_COL[0],1,SRC_COL[1],SRC_COL[2]]:['match',['get','t'],0,TYPE_COL[0],1,TYPE_COL[1],TYPE_COL[2]]);
+  map.setPaintProperty('lots-fill','fill-color',cnf?['match',['get','c'],1,CONF_COL[1],0,CONF_COL[0],CONF_COL[2]]:dir?['match',['get','s'],0,SRC_COL[0],1,SRC_COL[1],SRC_COL[2]]:typeVisible()?['match',['get','t'],0,TYPE_COL[0],1,TYPE_COL[1],TYPE_COL[2]]:BLEU);
   const chev=S.mode==='chev';
   const vis=(l,v)=>map.setLayoutProperty(l,'visibility',v?'visible':'none');
   const B=BASE_VIS;
@@ -300,7 +303,7 @@ function applyMap(){
 }
 function legend(){
   const row=(c,t)=>`<div><i style="background:${c}"></i>${t}</div>`;let h='';
-  if(S.mode==='overview')h='<b>'+esc(CFG.categories.type.titre)+'</b>'+TYPE_LAB.map((t,i)=>row(TYPE_COL[i],t)).join('');
+  if(S.mode==='overview')h=typeVisible()?'<b>'+esc(CFG.categories.type.titre)+'</b>'+TYPE_LAB.map((t,i)=>row(TYPE_COL[i],t)).join(''):'<b>Lotissements</b>'+row(BLEU,'Lotissement')+'<div class="note">Cliquez un type de plan ou un lotissement pour voir son type</div>';
   else if(S.mode==='conf')h='<b>'+esc(CFG.categories.conformite.titre)+'</b>'+[1,0,2].filter(i=>i<2||plans.some(p=>p.cf===2)).map(i=>row(CONF_COL[i],CONF_LAB[i])).join('')+(CFG.categories.conformite.note?'<div class="note">'+esc(CFG.categories.conformite.note)+'</div>':'');
   else if(S.mode==='direction')h='<b>'+esc(CFG.categories.direction.titre)+'</b>'+SRC_LAB.map((t,i)=>row(SRC_COL[i],t)).join('');
   else h='<b>Chevauchement</b>'+row(RED,'Zone de chevauchement')+(S.zone?ZCOL.map((c,i)=>row(c,'Lotissement '+ZLET[i])).join('')+'<div class="note">Zoomez pour voir les lots</div>':'<div class="note">Zoomez pour voir les lots en conflit</div>');
@@ -353,7 +356,7 @@ function renderSide(){
   bindSide();refreshList();if(S.sel)loadComments(PFX+'plan:'+S.sel);if(S.zone)loadComments(PFX+'zone:'+S.zone);
 }
 function counts(f){const c=[0,0,0];plans.filter(f).forEach(p=>c[0]++);return c[0]}
-function filtresActifs(){return S.mode==='direction'?S.srcs.size<3:S.mode==='conf'?S.confs.size<3:(S.types.size<3||S.arr!=='all')}
+function filtresActifs(){return S.mode==='direction'?S.srcs.size<3:S.mode==='conf'?S.confs.size<3:(S.types.size>0||S.arr!=='all')}
 const resetBtn=()=>filtresActifs()?'<button class="lnk" id="reset">↺ Réinitialiser</button>':'';
 function overviewHTML(){
   const nT=[0,1,2].map(i=>plans.filter(p=>p.t===i).length), nA=plans.filter(p=>p.a).length;
@@ -430,7 +433,7 @@ function chevHTML(){
   ${zones.some(z=>z.nature)?`<div class="sec"><h3>Nature du chevauchement</h3><div class="chips" id="fNat">${NATURES.map(x=>{const n=zones.filter(z=>z.nature===x.id).length;return `<button class="chip ${S.nat===x.id?'on':''}" aria-pressed="${S.nat===x.id}" data-na="${esc(x.id)}">${esc(x.lib)} <b>${n}</b></button>`}).join('')}</div></div>`:''}
   <div class="sec"><div class="boite ${S.liste||S.paire||S.nat?'ouverte':''}" id="boite"><button class="bh" id="bh" aria-expanded="${!!(S.liste||S.paire||S.nat)}" aria-controls="list"><span id="lhz">Zones de chevauchement</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><div class="list" id="list"></div></div></div>`;
 }
-window.goPlan=id=>{S.mode='overview';S.confs=new Set([0,1,2]);document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.mode==='overview'));S.zone=null;S.types=new Set([0,1,2]);S.arr='all';selectPlan(id)};
+window.goPlan=id=>{S.mode='overview';S.confs=new Set([0,1,2]);document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.mode==='overview'));S.zone=null;S.types=new Set();S.arr='all';selectPlan(id)};
 const MOIS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 function dateFr(t){const m=/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})$/.exec(t.trim());if(!m)return t.trim();
   let a=+m[3];if(a<100)a+=a>50?1900:2000;const mo=+m[2];return mo>=1&&mo<=12?`${+m[1]} ${MOIS[mo-1]} ${a}`:t.trim()}
@@ -471,7 +474,7 @@ function detailHTML(){
 function bindSide(){
   const q=$('#q');if(q){q.oninput=()=>{S.q=q.value;const bx=$('#boite');if(bx&&S.q){bx.classList.add('ouverte');$('#bh').setAttribute('aria-expanded',true)}if(S.sel){S.sel=null;renderSide();$('#q').focus();$('#q').setSelectionRange(S.q.length,S.q.length);}refreshList();applyMap()};
     q.onkeydown=e=>{if(e.key==='Enter'){const r=plans.filter(p=>matches(p));if(r.length>=1)selectPlan(r[0].id)}}}
-  const rs=$('#reset');if(rs)rs.onclick=()=>{S.paire=null;S.nat=null;S.types=new Set([0,1,2]);S.arr='all';S.srcs=new Set([0,1,2]);S.confs=new Set([0,1,2]);renderSide();applyMap()};
+  const rs=$('#reset');if(rs)rs.onclick=()=>{S.paire=null;S.nat=null;S.types=new Set();S.arr='all';S.srcs=new Set([0,1,2]);S.confs=new Set([0,1,2]);renderSide();applyMap()};
   const bh=$('#bh');if(bh)bh.onclick=()=>{S.liste=!$('#boite').classList.contains('ouverte');$('#boite').classList.toggle('ouverte',S.liste);bh.setAttribute('aria-expanded',S.liste)};
   const fp=$('#fPaire');if(fp)fp.onclick=e=>{const b=e.target.closest('button');if(!b)return;S.paire=S.paire===b.dataset.pa?null:b.dataset.pa;renderSide();applyMap()};
   const fn=$('#fNat');if(fn)fn.onclick=e=>{const b=e.target.closest('button');if(!b)return;S.nat=S.nat===b.dataset.na?null:b.dataset.na;renderSide();applyMap()};

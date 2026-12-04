@@ -76,7 +76,8 @@
     "source",
     "nb_lots",
     "surface_ha"
-   ]
+   ],
+   "visible": false
   }
  ]
 }
