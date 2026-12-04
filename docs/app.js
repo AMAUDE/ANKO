@@ -30,7 +30,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 
 /* ====== état ====== */
-const S={mode:'overview',q:'',types:new Set(),arr:'all',srcs:new Set([0,1,2]),confs:new Set([0,1,2]),sel:null,zone:null,counts:{}};
+const S={mode:'overview',q:'',types:new Set(),arr:'all',srcs:new Set(),confs:new Set([0,1,2]),sel:null,zone:null,counts:{}};
 let plans=[],byId={},zones=[],map,loaded=false;
 let LOC=null,PFX='',DOSSIER='';
 
@@ -69,7 +69,7 @@ function changerLocalite(id){
   if(map){map.remove();map=null}
   loaded=false;plans=[];byId={};zones=[];cmtTarget=null;
   for(const k of Object.keys(COUCHES_VIS))delete COUCHES_VIS[k];
-  Object.assign(S,{mode:'overview',q:'',types:new Set(),arr:'all',srcs:new Set([0,1,2]),confs:new Set([0,1,2]),sel:null,zone:null,paire:null,nat:null});
+  Object.assign(S,{mode:'overview',q:'',types:new Set(),arr:'all',srcs:new Set(),confs:new Set([0,1,2]),sel:null,zone:null,paire:null,nat:null});
   $('#side').innerHTML='';$('#legend').innerHTML='';$('#couches').hidden=true;$('#couches').innerHTML='';hint('');
   const ld=$('#loader');ld.textContent='Chargement de '+(id||'')+'…';ld.style.display='';
   boot(id);
@@ -119,6 +119,11 @@ function calculerStats(lots){
   for(const k of Object.keys(STATS))delete STATS[k];
   for(const f of lots.features){const pr=f.properties||{},st=STATS[pr.p]||(STATS[pr.p]={ilots:new Set(),lots:0});
     if(pr.i!=null&&pr.i!=='')st.ilots.add(String(pr.i));if(pr.l!=null&&pr.l!=='')st.lots++}
+  /* position du nom : le lot le plus proche du centre de gravité des lots du lotissement */
+  const pt=f=>{let c=f.geometry&&f.geometry.coordinates;while(c&&typeof c[0]!=='number')c=c[0];return c};
+  const G={};for(const f of lots.features){const c=pt(f),k=(f.properties||{}).p;if(!c)continue;const g=G[k]||(G[k]={x:0,y:0,n:0});g.x+=c[0];g.y+=c[1];g.n++}
+  const B={};for(const f of lots.features){const c=pt(f),k=(f.properties||{}).p,g=G[k];if(!c||!g)continue;const d=(c[0]-g.x/g.n)**2+(c[1]-g.y/g.n)**2;if(!B[k]||d<B[k].d)B[k]={d,f}}
+  for(const k of Object.keys(B)){const b=bboxOf(B[k].f.geometry);if(STATS[k])STATS[k].pos=[(b[0]+b[2])/2,(b[1]+b[3])/2]}
 }
 function initMap(lots,zonesGJ){
   calculerStats(lots);
@@ -129,15 +134,15 @@ function initMap(lots,zonesGJ){
       layers:Object.keys(TUILES).map(k=>({id:k,type:'raster',source:k,layout:{visibility:couchesFond().includes(k)?'visible':'none'}}))}});
   map.addControl(new maplibregl.NavigationControl({showCompass:false,visualizePitch:false}),'top-right');
   map.addControl(new maplibregl.ScaleControl({maxWidth:110,unit:'metric'}),'bottom-left');
-  let bouge=false;const recadrer=()=>{const bb=allBbox(plans);map.fitBounds([[bb[0],bb[1]],[bb[2],bb[3]]],{padding:padCarte(),duration:0})};
-  map.on('movestart',e=>{if(e.originalEvent)bouge=true});
+  let bouge=false;const recadrer=()=>{const bb=allBbox(plans);map.fitBounds([[bb[0],bb[1]],[bb[2],bb[3]]],{padding:padCarte(),duration:0},{recadre:true})};
+  map.on('movestart',e=>{if(e.originalEvent||!e.recadre)bouge=true});
   if(window.ResizeObserver){let rt;new ResizeObserver(()=>{clearTimeout(rt);rt=setTimeout(()=>{if(!map)return;map.resize();if(!bouge&&!S.sel&&!S.zone)recadrer()},80)}).observe($('#map'))}
   map.once('load',()=>setTimeout(()=>{map.resize();if(!bouge)recadrer()},150));
   map.addControl(new maplibregl.ScaleControl({unit:'metric'}),'bottom-right');
   map.once('style.load',()=>{
     map.addSource('lots',{type:'geojson',data:lots,tolerance:0.4,buffer:16});
     map.addSource('zones',{type:'geojson',data:zonesGJ});
-    map.addSource('labels',{type:'geojson',data:{type:'FeatureCollection',features:plans.map(p=>({type:'Feature',properties:{p:p.id,nom:p.nom},geometry:{type:'Point',coordinates:[(p.bbox[0]+p.bbox[2])/2,(p.bbox[1]+p.bbox[3])/2]}}))}});
+    map.addSource('labels',{type:'geojson',data:{type:'FeatureCollection',features:[...plans].sort((a,b)=>(a.nb_lots||0)-(b.nb_lots||0)).map(p=>({type:'Feature',properties:{p:p.id,nom:p.nom,r:p.nb_lots||0},geometry:{type:'Point',coordinates:(STATS[p.id]&&STATS[p.id].pos)||[(p.bbox[0]+p.bbox[2])/2,(p.bbox[1]+p.bbox[3])/2]}}))}});
     map.addLayer({id:'lots-fill',type:'fill',source:'lots',paint:{'fill-color':'#999','fill-opacity':OPAC}});
     map.addLayer({id:'lots-line',type:'line',source:'lots',minzoom:14.5,paint:{'line-color':'#ffffff','line-width':0.6,'line-opacity':0.9}});
     map.addLayer({id:'chev-lots',type:'fill',source:'lots',minzoom:14,layout:{visibility:'none'},paint:{'fill-color':RED,'fill-opacity':0.75}});
@@ -145,7 +150,7 @@ function initMap(lots,zonesGJ){
     map.addLayer({id:'zones-fill',type:'fill',source:'zones',layout:{visibility:'none'},paint:{'fill-color':RED,'fill-opacity':0.28}});
     map.addLayer({id:'zones-line',type:'line',source:'zones',layout:{visibility:'none'},paint:{'line-color':RED,'line-width':2,'line-dasharray':[2,1.5]}});
     map.addLayer({id:'zone-sel',type:'line',source:'zones',layout:{visibility:'none'},filter:['==',['get','id'],-1],paint:{'line-color':'#111','line-width':3}});
-    map.addLayer({id:'labels',type:'symbol',source:'labels',minzoom:11.5,layout:{'text-field':['get','nom'],'text-font':['Open Sans Semibold'],'text-size':12,'text-max-width':9,'text-padding':4},paint:{'text-color':'#0f2a43','text-halo-color':'#fff','text-halo-width':1.6}});
+    map.addLayer({id:'labels',type:'symbol',source:'labels',minzoom:9,layout:{'symbol-sort-key':['get','r'],'text-field':['get','nom'],'text-font':['Open Sans Semibold'],'text-size':12,'text-max-width':9,'text-padding':4},paint:{'text-color':'#0f2a43','text-halo-color':'#fff','text-halo-width':1.6}});
     ajouterCouches();
     map.on('click','lots-fill',onLotClick);map.on('click','chev-lots',onLotClick);
     map.on('click','zones-fill',e=>{const f=e.features[0];if(S.mode==='chev')selectZone(f.properties.id)});
@@ -156,8 +161,11 @@ function initMap(lots,zonesGJ){
 }
 function onLotClick(e){
   const f=e.features[0],p=byId[f.properties.p];if(!p)return;
+  /* clic sur la carte : zoom sur le lotissement (sauf si on y est déjà) */
+  /* Vue d'ensemble, Direction, Conformité : le clic isole le lotissement et zoome dessus */
+  if(S.mode!=='chev'&&S.sel!==p.id)selectPlan(p.id);
   const lot=[f.properties.i?'Îlot '+esc(f.properties.i):'',f.properties.l?'Lot '+esc(f.properties.l):'',f.properties.u?esc(f.properties.u):''].filter(Boolean).join(' · ');
-  const btn=S.mode==='chev'?'':`<button class="lnk" onclick="selectPlan(${p.id})">Isoler ce lotissement →</button>`;
+  const btn='';
   infobulle(e.lngLat,esc(p.nom),`<div>${lot||'<span class="k">Entité sans numéro</span>'}</div><div style="margin-top:6px">${planTags(p)}</div>${btn}`);
 }
 function couchesFond(){return (FONDS.find(f=>f.id===FOND)||FONDS[0]).couches||[]}
@@ -254,7 +262,7 @@ function legendeCouches(){
 /* ====== filtrage ====== */
 function matches(p,ignoreQ){
   if(!ignoreQ&&S.q&&!p.k.includes(norm(S.q)))return false;
-  if(S.mode==='direction')return S.srcs.has(p.s);
+  if(S.mode==='direction')return !S.srcs.size||S.srcs.has(p.s);
   if(S.mode==='conf')return S.confs.has(p.cf);
   if(S.types.size&&!S.types.has(p.t))return false;
   if(S.arr==='avec'&&!p.a)return false;
@@ -356,7 +364,7 @@ function renderSide(){
   bindSide();refreshList();if(S.sel)loadComments(PFX+'plan:'+S.sel);if(S.zone)loadComments(PFX+'zone:'+S.zone);
 }
 function counts(f){const c=[0,0,0];plans.filter(f).forEach(p=>c[0]++);return c[0]}
-function filtresActifs(){return S.mode==='direction'?S.srcs.size<3:S.mode==='conf'?S.confs.size<3:(S.types.size>0||S.arr!=='all')}
+function filtresActifs(){return S.mode==='direction'?S.srcs.size>0:S.mode==='conf'?S.confs.size<3:(S.types.size>0||S.arr!=='all')}
 const resetBtn=()=>filtresActifs()?'<button class="lnk" id="reset">↺ Réinitialiser</button>':'';
 function overviewHTML(){
   const nT=[0,1,2].map(i=>plans.filter(p=>p.t===i).length), nA=plans.filter(p=>p.a).length;
@@ -474,14 +482,14 @@ function detailHTML(){
 function bindSide(){
   const q=$('#q');if(q){q.oninput=()=>{S.q=q.value;const bx=$('#boite');if(bx&&S.q){bx.classList.add('ouverte');$('#bh').setAttribute('aria-expanded',true)}if(S.sel){S.sel=null;renderSide();$('#q').focus();$('#q').setSelectionRange(S.q.length,S.q.length);}refreshList();applyMap()};
     q.onkeydown=e=>{if(e.key==='Enter'){const r=plans.filter(p=>matches(p));if(r.length>=1)selectPlan(r[0].id)}}}
-  const rs=$('#reset');if(rs)rs.onclick=()=>{S.paire=null;S.nat=null;S.types=new Set();S.arr='all';S.srcs=new Set([0,1,2]);S.confs=new Set([0,1,2]);renderSide();applyMap()};
+  const rs=$('#reset');if(rs)rs.onclick=()=>{S.paire=null;S.nat=null;S.types=new Set();S.arr='all';S.srcs=new Set();S.confs=new Set([0,1,2]);renderSide();applyMap()};
   const bh=$('#bh');if(bh)bh.onclick=()=>{S.liste=!$('#boite').classList.contains('ouverte');$('#boite').classList.toggle('ouverte',S.liste);bh.setAttribute('aria-expanded',S.liste)};
   const fp=$('#fPaire');if(fp)fp.onclick=e=>{const b=e.target.closest('button');if(!b)return;S.paire=S.paire===b.dataset.pa?null:b.dataset.pa;renderSide();applyMap()};
   const fn=$('#fNat');if(fn)fn.onclick=e=>{const b=e.target.closest('button');if(!b)return;S.nat=S.nat===b.dataset.na?null:b.dataset.na;renderSide();applyMap()};
   const ft=$('#fTypes');if(ft)ft.onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=+b.dataset.t;S.types.has(t)?S.types.delete(t):S.types.add(t);renderSide();applyMap()};
   const fa=$('#fArr');if(fa)fa.onclick=e=>{const b=e.target.closest('button');if(!b)return;S.arr=b.dataset.a;renderSide();applyMap()};
   const fc=$('#fConf');if(fc)fc.onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=+b.dataset.c;S.confs.has(t)?S.confs.delete(t):S.confs.add(t);renderSide();applyMap()};
-  const fs=$('#fSrc');if(fs)fs.onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=+b.dataset.s;S.srcs.has(t)?S.srcs.delete(t):S.srcs.add(t);renderSide();applyMap()};
+  const fs=$('#fSrc');if(fs)fs.onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=+b.dataset.s;S.srcs=S.srcs.has(t)?new Set():new Set([t]);renderSide();applyMap()};
 }
 function refreshList(){
   const el=$('#list');if(!el)return;
