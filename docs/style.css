@@ -191,7 +191,7 @@ input[type=range]{width:100%;accent-color:var(--teal);height:24px;margin:0;curso
 .boite .list{display:none;margin:0;padding:8px;border-top:1px solid var(--line);max-height:60vh;overflow-y:auto}
 .boite.ouverte .list{display:flex}
 details.boite>summary{list-style:none}details.boite>summary::-webkit-details-marker{display:none}
-details.boite[open] .bh svg{transform:rotate(180deg)}
+details.boite[open]>.bh svg{transform:rotate(180deg)}
 details.boite .tbx{padding:4px 12px 8px;border-top:1px solid var(--line)}
 /* Gestionnaire de couches groupé */
 #couches .grp{border:1px solid var(--line,#e3e8ee);border-radius:8px;margin:6px 0;background:#fff}
@@ -214,3 +214,6 @@ details.boite .tbx{padding:4px 12px 8px;border-top:1px solid var(--line)}
 .maplibregl-ctrl-scale{border-color:var(--navy,#0f2a43);color:var(--navy,#0f2a43);background:#ffffffd9;font-size:11px;font-weight:600}
 @media(max-width:800px){nav button{flex:none;white-space:nowrap;padding:0 10px;font-size:13px}nav{-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* boîte qui regroupe les filtres et tableaux de conformité */
+details.grpc>.grpx{padding:10px;display:flex;flex-direction:column;gap:10px;background:var(--surface)}
+details.grpc .sec.sub{margin:0;padding:0;border:0}
