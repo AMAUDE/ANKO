@@ -176,9 +176,9 @@ input[type=range]{width:100%;accent-color:var(--teal);height:24px;margin:0;curso
   #mapctl{width:210px}
 }
 /* filtres de catégorie : une colonne alignée, compteur à droite */
-#fTypes,#fSrc,#fConf,#fPaire,#fNat{flex-direction:column;gap:4px}
-#fTypes .chip,#fSrc .chip,#fConf .chip,#fPaire .chip,#fNat .chip{width:100%;text-align:left;border-radius:var(--r-sm);min-height:38px;padding:4px 12px;font-size:var(--fs-body)}
-#fTypes .chip b,#fSrc .chip b,#fConf .chip b,#fPaire .chip b,#fNat .chip b{margin-left:auto}
+#fTypes,#fSrc,#fConf,#fCdir,#fPaire,#fNat{flex-direction:column;gap:4px}
+#fTypes .chip,#fSrc .chip,#fConf .chip,#fCdir .chip,#fPaire .chip,#fNat .chip{width:100%;text-align:left;border-radius:var(--r-sm);min-height:38px;padding:4px 12px;font-size:var(--fs-body)}
+#fTypes .chip b,#fSrc .chip b,#fConf .chip b,#fCdir .chip b,#fPaire .chip b,#fNat .chip b{margin-left:auto}
 #fTypes .chip.on,#fSrc .chip.on,#fConf .chip.on,#fPaire .chip.on,#fNat .chip.on{background:#e7f7f8;border-color:var(--teal);box-shadow:inset 0 0 0 1px var(--teal);color:var(--txt);font-weight:600}
 #fTypes .chip.on i,#fSrc .chip.on i,#fConf .chip.on i{box-shadow:0 0 0 2px #fff}
 #fTypes .chip.on b,#fSrc .chip.on b,#fConf .chip.on b,#fPaire .chip.on b,#fNat .chip.on b{background:#14919b1f}

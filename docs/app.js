@@ -30,7 +30,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 
 /* ====== état ====== */
-const S={mode:'overview',q:'',types:new Set(),arr:'all',srcs:new Set(),confs:new Set([0,1,2]),sel:null,zone:null,counts:{}};
+const S={mode:'overview',q:'',types:new Set(),arr:'all',srcs:new Set(),cdir:null,confs:new Set([0,1,2]),sel:null,zone:null,counts:{}};
 let plans=[],byId={},zones=[],map,loaded=false;
 let LOC=null,PFX='',DOSSIER='';
 
@@ -69,7 +69,7 @@ function changerLocalite(id){
   if(map){map.remove();map=null}
   loaded=false;plans=[];byId={};zones=[];cmtTarget=null;
   for(const k of Object.keys(COUCHES_VIS))delete COUCHES_VIS[k];
-  Object.assign(S,{mode:'overview',q:'',types:new Set(),arr:'all',srcs:new Set(),confs:new Set([0,1,2]),sel:null,zone:null,paire:null,nat:null});
+  Object.assign(S,{mode:'overview',q:'',types:new Set(),arr:'all',srcs:new Set(),cdir:null,confs:new Set([0,1,2]),sel:null,zone:null,paire:null,nat:null});
   $('#side').innerHTML='';$('#legend').innerHTML='';$('#couches').hidden=true;$('#couches').innerHTML='';hint('');
   const ld=$('#loader');ld.textContent='Chargement de '+(id||'')+'…';ld.style.display='';
   boot(id);
@@ -263,7 +263,7 @@ function legendeCouches(){
 function matches(p,ignoreQ){
   if(!ignoreQ&&S.q&&!p.k.includes(norm(S.q)))return false;
   if(S.mode==='direction')return !S.srcs.size||S.srcs.has(p.s);
-  if(S.mode==='conf')return S.confs.has(p.cf);
+  if(S.mode==='conf')return S.confs.has(p.cf)&&(S.cdir==null||p.s===S.cdir);
   if(S.types.size&&!S.types.has(p.t))return false;
   if(S.arr==='avec'&&!p.a)return false;
   if(S.arr==='sans'&&p.a)return false;
@@ -364,7 +364,7 @@ function renderSide(){
   bindSide();refreshList();if(S.sel)loadComments(PFX+'plan:'+S.sel);if(S.zone)loadComments(PFX+'zone:'+S.zone);
 }
 function counts(f){const c=[0,0,0];plans.filter(f).forEach(p=>c[0]++);return c[0]}
-function filtresActifs(){return S.mode==='direction'?S.srcs.size>0:S.mode==='conf'?S.confs.size<3:(S.types.size>0||S.arr!=='all')}
+function filtresActifs(){return S.mode==='direction'?S.srcs.size>0:S.mode==='conf'?(S.confs.size<3||S.cdir!=null):(S.types.size>0||S.arr!=='all')}
 const resetBtn=()=>filtresActifs()?'<button class="lnk" id="reset">↺ Réinitialiser</button>':'';
 function overviewHTML(){
   const nT=[0,1,2].map(i=>plans.filter(p=>p.t===i).length), nA=plans.filter(p=>p.a).length;
@@ -389,16 +389,23 @@ function directionHTML(){
   <div class="sec"><div class="boite ${S.liste||S.q?'ouverte':''}" id="boite"><button class="bh" id="bh" aria-expanded="${!!(S.liste||S.q)}" aria-controls="list"><span id="lh">Lotissements</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><div class="list" id="list"></div></div></div>`;
 }
 function confHTML(){
-  const n=[0,1,2].map(i=>plans.filter(p=>p.cf===i).length),tot=plans.length,pct=v=>Math.round(v/tot*100);
+  /* conformité selon la direction : la direction choisie restreint chiffres, tableaux et carte */
+  const tous=plans,dirN=[0,1,2].map(i=>tous.filter(p=>p.s===i).length);
+  const plans_=S.cdir==null?tous:tous.filter(p=>p.s===S.cdir);
+  return confHTML_(plans_,dirN);
+}
+function confHTML_(plans,dirN){
+  const n=[0,1,2].map(i=>plans.filter(p=>p.cf===i).length),tot=plans.length||1,pct=v=>Math.round(v/tot*100);
   const showNR=n[2]>0, idx=showNR?[1,0,2]:[1,0];
   const row=(lab,f)=>`<tr><td>${lab}</td>${idx.map(i=>`<td>${plans.filter(p=>f(p)&&p.cf===i).length}</td>`).join('')}<td><b>${plans.filter(f).length}</b></td></tr>`;
   const head=`<tr><th></th>${idx.map(i=>`<th>${esc(CONF_LAB[i])}</th>`).join('')}<th>Total</th></tr>`;
   return `
   <div class="sec"><h3>${esc(CFG.categories.conformite.titre)}</h3>
-    <div class="kpis"><div class="kpi"><b>${tot}</b><span>lotissements</span></div><div class="kpi"><b style="color:${CONF_COL[1]}">${n[1]}</b><span>${esc(CONF_LAB[1])}</span></div><div class="kpi"><b style="color:${CONF_COL[0]}">${n[0]}</b><span>${esc(CONF_LAB[0])}</span></div></div>
+    <div class="kpis"><div class="kpi"><b>${plans.length}</b><span>lotissements</span></div><div class="kpi"><b style="color:${CONF_COL[1]}">${n[1]}</b><span>${esc(CONF_LAB[1])}</span></div><div class="kpi"><b style="color:${CONF_COL[0]}">${n[0]}</b><span>${esc(CONF_LAB[0])}</span></div></div>
     <div class="bar">${idx.map(i=>`<div style="width:${n[i]/tot*100}%;background:${CONF_COL[i]}"></div>`).join('')}</div>
     <div style="font-size:12px;color:var(--mut)">${esc(CONF_LAB[1])} : ${pct(n[1])} % · ${esc(CONF_LAB[0])} : ${pct(n[0])} %.${CFG.categories.conformite.note?' '+esc(CFG.categories.conformite.note)+'.':''}</div></div>
-  <div class="sec"><div class="sech"><h3>Filtrer par conformité</h3>${resetBtn()}</div><div class="chips" id="fConf">${idx.map(i=>`<button class="chip ${S.confs.has(i)?'on':''}" aria-pressed="${S.confs.has(i)}" data-c="${i}"><i style="background:${CONF_COL[i]}"></i>${CONF_LAB[i]} <b>${n[i]}</b></button>`).join('')}</div></div>
+  <div class="sec"><div class="sech"><h3>Conformité selon la direction</h3>${resetBtn()}</div><div class="chips" id="fCdir">${[0,1,2].filter(i=>dirN[i]>0).map(i=>`<button class="chip ${S.cdir===i?'on':''}" aria-pressed="${S.cdir===i}" data-s="${i}"><i style="background:${SRC_COL[i]}"></i>${SRC_LAB[i]} <b>${dirN[i]}</b></button>`).join('')}</div></div>
+  <div class="sec"><div class="sech"><h3>Filtrer par conformité</h3></div><div class="chips" id="fConf">${idx.map(i=>`<button class="chip ${S.confs.has(i)?'on':''}" aria-pressed="${S.confs.has(i)}" data-c="${i}"><i style="background:${CONF_COL[i]}"></i>${CONF_LAB[i]} <b>${n[i]}</b></button>`).join('')}</div></div>
   <div class="sec"><details class="boite tb"><summary class="bh">${esc(CFG.categories.conformite.titre)} × ${esc(CFG.categories.direction.titre)}<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary><div class="tbx"><table>${head}${[0,1,2].map(s=>row(SRC_LAB[s],p=>p.s===s)).join('')}</table></div></details></div>
   <div class="sec"><details class="boite tb"><summary class="bh">${esc(CFG.categories.conformite.titre)} × ${esc(CFG.categories.type.titre)}<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary><div class="tbx"><table>${head}${[0,1,2].map(s=>row(TYPE_LAB[s],p=>p.t===s)).join('')}</table></div></details></div>
   <div class="sec"><h3>Rechercher</h3><input type="search" id="q" aria-label="Rechercher un lotissement par nom" placeholder="Nom du lotissement…" value="${esc(S.q)}" autocomplete="off"></div>
@@ -482,12 +489,13 @@ function detailHTML(){
 function bindSide(){
   const q=$('#q');if(q){q.oninput=()=>{S.q=q.value;const bx=$('#boite');if(bx&&S.q){bx.classList.add('ouverte');$('#bh').setAttribute('aria-expanded',true)}if(S.sel){S.sel=null;renderSide();$('#q').focus();$('#q').setSelectionRange(S.q.length,S.q.length);}refreshList();applyMap()};
     q.onkeydown=e=>{if(e.key==='Enter'){const r=plans.filter(p=>matches(p));if(r.length>=1)selectPlan(r[0].id)}}}
-  const rs=$('#reset');if(rs)rs.onclick=()=>{S.paire=null;S.nat=null;S.types=new Set();S.arr='all';S.srcs=new Set();S.confs=new Set([0,1,2]);renderSide();applyMap()};
+  const rs=$('#reset');if(rs)rs.onclick=()=>{S.paire=null;S.nat=null;S.types=new Set();S.arr='all';S.srcs=new Set();S.cdir=null;S.confs=new Set([0,1,2]);renderSide();applyMap()};
   const bh=$('#bh');if(bh)bh.onclick=()=>{S.liste=!$('#boite').classList.contains('ouverte');$('#boite').classList.toggle('ouverte',S.liste);bh.setAttribute('aria-expanded',S.liste)};
   const fp=$('#fPaire');if(fp)fp.onclick=e=>{const b=e.target.closest('button');if(!b)return;S.paire=S.paire===b.dataset.pa?null:b.dataset.pa;renderSide();applyMap()};
   const fn=$('#fNat');if(fn)fn.onclick=e=>{const b=e.target.closest('button');if(!b)return;S.nat=S.nat===b.dataset.na?null:b.dataset.na;renderSide();applyMap()};
   const ft=$('#fTypes');if(ft)ft.onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=+b.dataset.t;S.types.has(t)?S.types.delete(t):S.types.add(t);renderSide();applyMap()};
   const fa=$('#fArr');if(fa)fa.onclick=e=>{const b=e.target.closest('button');if(!b)return;S.arr=b.dataset.a;renderSide();applyMap()};
+  const fd=$('#fCdir');if(fd)fd.onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=+b.dataset.s;S.cdir=S.cdir===t?null:t;renderSide();applyMap()};
   const fc=$('#fConf');if(fc)fc.onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=+b.dataset.c;S.confs.has(t)?S.confs.delete(t):S.confs.add(t);renderSide();applyMap()};
   const fs=$('#fSrc');if(fs)fs.onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=+b.dataset.s;S.srcs=S.srcs.has(t)?new Set():new Set([t]);renderSide();applyMap()};
 }
