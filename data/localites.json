@@ -11,6 +11,11 @@
       "id": "bassam",
       "nom": "Grand-Bassam",
       "dossier": "bassam"
+    },
+    {
+      "id": "marcory",
+      "nom": "Marcory",
+      "dossier": "marcory"
     }
   ]
 }
