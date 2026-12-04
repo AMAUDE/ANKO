@@ -1,0 +1,16 @@
+{
+  "defaut": "bingerville",
+  "localites": [
+    {
+      "id": "bingerville",
+      "nom": "Bingerville",
+      "dossier": "bingerville",
+      "commentaires_sans_prefixe": true
+    },
+    {
+      "id": "bassam",
+      "nom": "Grand-Bassam",
+      "dossier": "bassam"
+    }
+  ]
+}
