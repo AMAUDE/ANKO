@@ -217,3 +217,4 @@ details.boite .tbx{padding:4px 12px 8px;border-top:1px solid var(--line)}
 /* boîte qui regroupe les filtres et tableaux de conformité */
 details.grpc>.grpx{padding:10px;display:flex;flex-direction:column;gap:10px;background:var(--surface)}
 details.grpc .sec.sub{margin:0;padding:0;border:0}
+#tabs button[hidden]{display:none}

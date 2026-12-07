@@ -46,3 +46,14 @@ Exemple de couche :
 `node build-pages.js` génère le dossier `docs/` (site statique). Dans GitHub : Settings → Pages → Source « Deploy from a branch » → branche `main`, dossier `/docs`.
 Adresse du site : https://amaude.github.io/DMISSA/
 Sans serveur, les commentaires sont enregistrés localement dans le navigateur ; pour des commentaires partagés, lancer `node server.js`.
+
+## Plateforme Grand-Bassam seule (`bassam/`)
+Adresse : https://amaude.github.io/ANKO/bassam/ — même application, limitée à la localité `bassam`
+(`window.ANKO_LOCALITE` dans `public/bassam/index.html`), avec une cinquième vue **Actes** (`window.ANKO_ACTES`).
+
+Vue Actes : lots cités dans les ACD signés transmis à la Conservation foncière, colorés selon le rattachement
+(un ACD ; plusieurs ACD même titulaire ; plusieurs ACD titulaires différents ; rattachement incertain), chiffres par lotissement.
+Fichiers : `data/bassam/actes.json` (synthèse) et `data/bassam/actes_lots.geojson` (un objet par lot de la carte).
+Ils sont produits sur le poste par `outils/export_actes_bassam.py <GRAND_BASSAM_COMPLET> data/bassam [--noms]`
+depuis l'Excel de saisie des ACD et la carte de rattachement. Aucun n° d'ACD, n° de titre foncier ni contact n'est publié ;
+`--noms` ajoute seulement le nom du demandeur au clic. Aucune superficie n'est calculée.
