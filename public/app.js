@@ -33,9 +33,6 @@ const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase(
 const S={mode:'overview',q:'',types:new Set(),arr:'all',srcs:new Set(),cdir:null,confs:new Set([0,1,2]),sel:null,zone:null,counts:{}};
 let plans=[],byId={},zones=[],map,loaded=false;
 let LOC=null,PFX='',DOSSIER='';
-/* Plateforme dédiée à une seule localité (ex. bassam/index.html) : window.ANKO_LOCALITE, et vue Actes si window.ANKO_ACTES */
-const SEULE=window.ANKO_LOCALITE||null, AVEC_ACTES=!!window.ANKO_ACTES;
-let ACTES=null;
 
 /* ====== utilisateur (collaboration) ====== */
 function user(){return localStorage.getItem('dmissa_user')||''}
@@ -50,14 +47,14 @@ function showUser(){}
 /* ====== localités ====== */
 async function chargerLocalites(forcee){
   const cfg=await fetch('data/localites.json?v='+Date.now()).then(r=>r.json());
-  const liste=(cfg.localites||[]).filter(l=>!SEULE||l.id===SEULE);
+  const liste=cfg.localites||[];
   if(!liste.length)throw new Error('Aucune localité dans data/localites.json');
-  const demandee=SEULE||forcee||new URLSearchParams(location.search).get('loc');
+  const demandee=forcee||new URLSearchParams(location.search).get('loc');
   const choisie=liste.find(l=>l.id===demandee)||liste.find(l=>l.id===cfg.defaut)||liste[0];
   return {liste,choisie};
 }
 function afficherLocalites(liste,choisie){
-  document.title=(SEULE?choisie.nom+' · Plans de lotissement':'Plans de lotissement · '+choisie.nom);
+  document.title='Plans de lotissement · '+choisie.nom;
   
   const sel=$('#loc');if(!sel)return;
   sel.innerHTML=liste.map(l=>`<option value="${esc(l.id)}"${l.id===choisie.id?' selected':''}>${esc(l.nom)}</option>`).join('');
@@ -87,10 +84,7 @@ async function boot(forcee){
   let p,z,l,c;
   try{[p,z,l,c]=await Promise.all([fetch(D+'plans.json'+v).then(r=>r.json()),fetch(D+'zones.geojson'+v).then(r=>r.json()),fetch(D+'lots.geojson'+v).then(r=>r.json()),fetch(D+'config.json'+v).then(r=>r.ok?r.json():null).catch(()=>null)]);}
   catch(e){$('#loader').textContent='Données introuvables pour '+LOC.nom+'.';console.error(e);return}
-  appliquerConfig(c);DOSSIER=D;ACTES=null;
-  if(AVEC_ACTES){try{const [m,g]=await Promise.all([fetch(D+'actes.json'+v).then(r=>r.json()),fetch(D+'actes_lots.geojson'+v).then(r=>r.json())]);ACTES={...m,gj:g};
-    ACTES.lotissements.forEach((x,i)=>{x.idx=i;x.k=norm(x.nom)});}catch(e){console.error('Actes indisponibles',e)}}
-  const tA=document.querySelector('#tabs [data-mode="actes"]');if(tA)tA.hidden=!ACTES;
+  appliquerConfig(c);DOSSIER=D;
   const code=(k,v)=>{const n=norm(v).trim(),i=CFG.categories[k].valeurs.slice(0,2).findIndex(x=>x.source!=null&&norm(x.source).trim()===n);return i<0?2:i};
   plans=p.map(x=>({...x,t:code('type',x.type),s:code('direction',x.source),a:x.arrete?1:0,cf:code('conformite',x.conformite),k:norm(x.nom+' '+(x.barcode||''))}));
   plans.forEach(x=>byId[x.id]=x);
@@ -157,14 +151,6 @@ function initMap(lots,zonesGJ){
     map.addLayer({id:'zones-line',type:'line',source:'zones',layout:{visibility:'none'},paint:{'line-color':RED,'line-width':2,'line-dasharray':[2,1.5]}});
     map.addLayer({id:'zone-sel',type:'line',source:'zones',layout:{visibility:'none'},filter:['==',['get','id'],-1],paint:{'line-color':'#111','line-width':3}});
     map.addLayer({id:'labels',type:'symbol',source:'labels',minzoom:9,layout:{'symbol-sort-key':['get','r'],'text-field':['get','nom'],'text-font':['Open Sans Semibold'],'text-size':12,'text-max-width':9,'text-padding':4},paint:{'text-color':'#0f2a43','text-halo-color':'#fff','text-halo-width':1.6}});
-    if(ACTES){
-      map.addSource('actes',{type:'geojson',data:ACTES.gj,tolerance:0.3,buffer:16});
-      map.addLayer({id:'actes-fill',type:'fill',source:'actes',layout:{visibility:'none'},paint:{'fill-color':['match',['get','k'],0,ACOL[0],1,ACOL[1],2,ACOL[2],ACOL[3]],'fill-opacity':0.85}},'labels');
-      map.addLayer({id:'actes-line',type:'line',source:'actes',minzoom:15,layout:{visibility:'none'},paint:{'line-color':'#ffffff','line-width':0.6}},'labels');
-      map.addLayer({id:'actes-sel',type:'line',source:'actes',layout:{visibility:'none'},filter:['==',['get','n'],'\u0000'],paint:{'line-color':'#111','line-width':1.2}},'labels');
-      map.on('click','actes-fill',onActeClick);
-      map.on('mouseenter','actes-fill',()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave','actes-fill',()=>map.getCanvas().style.cursor='');
-    }
     ajouterCouches();
     map.on('click','lots-fill',onLotClick);map.on('click','chev-lots',onLotClick);
     map.on('click','zones-fill',e=>{const f=e.features[0];if(S.mode==='chev')selectZone(f.properties.id)});
@@ -174,7 +160,6 @@ function initMap(lots,zonesGJ){
   });
 }
 function onLotClick(e){
-  if(S.mode==='actes')return;
   const f=e.features[0],p=byId[f.properties.p];if(!p)return;
   /* clic sur la carte : zoom sur le lotissement (sauf si on y est déjà) */
   /* Vue d'ensemble, Direction, Conformité : le clic isole le lotissement et zoome dessus */
@@ -243,10 +228,9 @@ const BASE=[
   {id:'lots',nom:'Lots',couleur:'#1f6fd1',calques:['lots-fill','chev-lots']},
   {id:'contours',nom:'Contours des lots',couleur:'#ffffff',bord:true,calques:['lots-line','chev-lots-line']},
   {id:'noms',nom:'Noms des lotissements',couleur:'#0f2a43',texte:true,calques:['labels']},
-  {id:'zones',nom:'Zones de chevauchement',couleur:RED,calques:['zones-fill','zones-line','zone-sel']},
-  ...(AVEC_ACTES?[{id:'actes',nom:'Lots avec ACD (vue Actes)',couleur:'#2e9e6b',calques:['actes-fill','actes-line','actes-sel']}]:[])
+  {id:'zones',nom:'Zones de chevauchement',couleur:RED,calques:['zones-fill','zones-line','zone-sel']}
 ];
-const BASE_VIS={lots:true,contours:true,noms:true,zones:true,actes:true};
+const BASE_VIS={lots:true,contours:true,noms:true,zones:true};
 const GROUPES_OUVERTS={};
 function groupesCouches(){
   const g=[{nom:'Lotissements',base:true,couches:BASE}],idx={};
@@ -299,21 +283,10 @@ function applyMap(){
   const dir=S.mode==='direction',cnf=S.mode==='conf';
   map.setFilter('lots-fill',flt);map.setFilter('labels',flt);
   map.setPaintProperty('lots-fill','fill-color',cnf?['match',['get','c'],1,CONF_COL[1],0,CONF_COL[0],CONF_COL[2]]:dir?['match',['get','s'],0,SRC_COL[0],1,SRC_COL[1],SRC_COL[2]]:typeVisible()?['match',['get','t'],0,TYPE_COL[0],1,TYPE_COL[1],TYPE_COL[2]]:BLEU);
-  const chev=S.mode==='chev',act=S.mode==='actes';
+  const chev=S.mode==='chev';
   const vis=(l,v)=>map.setLayoutProperty(l,'visibility',v?'visible':'none');
   const B=BASE_VIS;
-  if(map.getLayer('actes-fill')){
-    vis('actes-fill',act&&B.actes);vis('actes-line',act&&B.actes&&B.contours);vis('actes-sel',act&&B.actes&&S.alot!=null);
-    if(act){
-      const f=['all',['in',['get','k'],['literal',[...S.aks]]]];
-      if(S.alot!=null)f.push(['==',['get','n'],ACTES.lotissements[S.alot].nom]);
-      map.setFilter('actes-fill',f);map.setFilter('actes-line',f);
-      map.setFilter('actes-sel',['==',['get','n'],S.alot!=null?ACTES.lotissements[S.alot].nom:'\u0000']);
-      map.setFilter('lots-fill',null);map.setFilter('labels',null);
-      map.setPaintProperty('lots-fill','fill-color','#b8c2cc');
-    }
-  }
-  vis('lots-fill',!chev&&B.lots);vis('lots-line',!chev&&!act&&B.contours);vis('chev-lots',chev&&B.lots);vis('chev-lots-line',chev&&B.contours);vis('zones-fill',chev&&B.zones);vis('zones-line',chev&&B.zones);vis('zone-sel',chev&&B.zones);vis('labels',B.noms);
+  vis('lots-fill',!chev&&B.lots);vis('lots-line',!chev&&B.contours);vis('chev-lots',chev&&B.lots);vis('chev-lots-line',chev&&B.contours);vis('zones-fill',chev&&B.zones);vis('zones-line',chev&&B.zones);vis('zone-sel',chev&&B.zones);vis('labels',B.noms);
   if(chev){
     if(S.zone){
       const z=zones.find(x=>x.id===S.zone),tag='|'+S.zone+'|',inz=['in',tag,['coalesce',['get','z'],'']];
@@ -341,7 +314,6 @@ function legend(){
   if(S.mode==='overview')h=typeVisible()?'<b>'+esc(CFG.categories.type.titre)+'</b>'+TYPE_LAB.map((t,i)=>row(TYPE_COL[i],t)).join(''):'<b>Lotissements</b>'+row(BLEU,'Lotissement')+'<div class="note">Cliquez un type de plan ou un lotissement pour voir son type</div>';
   else if(S.mode==='conf')h='<b>'+esc(CFG.categories.conformite.titre)+'</b>'+[1,0,2].filter(i=>i<2||plans.some(p=>p.cf===2)).map(i=>row(CONF_COL[i],CONF_LAB[i])).join('')+(CFG.categories.conformite.note?'<div class="note">'+esc(CFG.categories.conformite.note)+'</div>':'');
   else if(S.mode==='direction')h='<b>'+esc(CFG.categories.direction.titre)+'</b>'+SRC_LAB.map((t,i)=>row(SRC_COL[i],t)).join('');
-  else if(S.mode==='actes')h='<b>Lots portant un ACD</b>'+ACLAB.map((t,i)=>row(ACOL[i],t)).join('')+row('#b8c2cc','Lot sans ACD rattaché')+'<div class="note">Un lot par numéro cité dans un ACD signé</div>';
   else h='<b>Chevauchement</b>'+row(RED,'Zone de chevauchement')+(S.zone?ZCOL.map((c,i)=>row(c,'Lotissement '+ZLET[i])).join('')+'<div class="note">Zoomez pour voir les lots</div>':'<div class="note">Zoomez pour voir les lots en conflit</div>');
     const lg=$('#legend');
   lg.innerHTML=`<button class="ph" aria-expanded="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Légende<svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><div class="pb">${h}${legendeCouches()}</div>`;
@@ -351,7 +323,7 @@ function hint(t){const h=$('#hint');if(!t){h.style.display='none';return}h.textC
 
 /* ====== navigation ====== */
 function setMode(m){
-  S.mode=m;S.sel=null;S.zone=null;S.alot=null;
+  S.mode=m;S.sel=null;S.zone=null;
   document.querySelectorAll('.maplibregl-popup').forEach(x=>x.remove());
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));
   hint('');renderSide();applyMap();
@@ -388,9 +360,8 @@ function renderSide(){
   if(S.mode==='overview')el.innerHTML=overviewHTML();
   else if(S.mode==='direction')el.innerHTML=directionHTML();
   else if(S.mode==='conf')el.innerHTML=confHTML();
-  else if(S.mode==='actes')el.innerHTML=actesHTML();
   else el.innerHTML=chevHTML();
-  bindSide();refreshList();if(S.mode==='actes'&&S.alot!=null)loadComments(PFX+'actes:'+ACTES.lotissements[S.alot].nom);if(S.sel)loadComments(PFX+'plan:'+S.sel);if(S.zone)loadComments(PFX+'zone:'+S.zone);
+  bindSide();refreshList();if(S.sel)loadComments(PFX+'plan:'+S.sel);if(S.zone)loadComments(PFX+'zone:'+S.zone);
 }
 function counts(f){const c=[0,0,0];plans.filter(f).forEach(p=>c[0]++);return c[0]}
 function filtresActifs(){return S.mode==='direction'?S.srcs.size>0:S.mode==='conf'?(S.confs.size<3||S.cdir!=null):(S.types.size>0||S.arr!=='all')}
@@ -518,11 +489,6 @@ function detailHTML(){
   <div class="sec"><h3>Commentaires</h3><div id="cmt"></div></div>`;
 }
 function bindSide(){
-  const fk=$('#fAk');if(fk)fk.onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=+b.dataset.k;S.aks.has(t)?S.aks.delete(t):S.aks.add(t);renderSide();applyMap()};
-  const da2=$('#dAk');if(da2)da2.ontoggle=()=>{S.akOuv=da2.open};
-  if(S.mode==='actes'){const q=$('#q');if(q){q.oninput=()=>{S.q=q.value;const bx=$('#boite');if(bx&&S.q){bx.classList.add('ouverte');$('#bh').setAttribute('aria-expanded',true)}refreshList()};
-    q.onkeydown=e=>{if(e.key==='Enter'){const r=ACTES.lotissements.filter(x=>x.k.includes(norm(S.q)));if(r.length)selectActes(r[0].idx)}}}
-    const bh=$('#bh');if(bh)bh.onclick=()=>{S.liste=!$('#boite').classList.contains('ouverte');$('#boite').classList.toggle('ouverte',S.liste);bh.setAttribute('aria-expanded',S.liste)};return}
   const q=$('#q');if(q){q.oninput=()=>{S.q=q.value;const bx=$('#boite');if(bx&&S.q){bx.classList.add('ouverte');$('#bh').setAttribute('aria-expanded',true)}if(S.sel){S.sel=null;renderSide();$('#q').focus();$('#q').setSelectionRange(S.q.length,S.q.length);}refreshList();applyMap()};
     q.onkeydown=e=>{if(e.key==='Enter'){const r=plans.filter(p=>matches(p));if(r.length>=1)selectPlan(r[0].id)}}}
   const rs=$('#reset');if(rs)rs.onclick=()=>{S.paire=null;S.nat=null;S.types=new Set();S.arr='all';S.srcs=new Set();S.cdir=null;S.confs=new Set([0,1,2]);renderSide();applyMap()};
@@ -542,12 +508,6 @@ function bindSide(){
 }
 function refreshList(){
   const el=$('#list');if(!el)return;
-  if(S.mode==='actes'){
-    const r=ACTES.lotissements.filter(x=>!S.q||x.k.includes(norm(S.q)));
-    const lh=$('#lh');if(lh)lh.textContent=r.length+' lotissement'+(r.length>1?'s':'')+(S.q?' trouvé'+(r.length>1?'s':''):' cités dans les ACD');
-    el.innerHTML=r.length?r.map(x=>`<div class="item ${S.alot===x.idx?'sel':''}" data-a="${x.idx}"><div class="n">${esc(x.nom)}<span class="badge" title="Lots cités dans les ACD">${fmt(x.lignes)}</span></div><div class="m">${x.bbox?tag(fmt(x.rattache)+' rattachés',ACOL[0])+(x.incertain?tag(fmt(x.incertain)+' incertains',ACOL[3]):''):'<span class="tag out">Pas sur la carte</span>'}${x.introuvable?'<span class="tag out">'+fmt(x.introuvable)+' introuvables</span>':''}</div></div>`).join(''):'<div class="empty">Aucun lotissement ne correspond.</div>';
-    el.onclick=e=>{const i=e.target.closest('.item');if(i)selectActes(+i.dataset.a)};return;
-  }
   if(S.mode==='chev'){
     const zv=zonesVisibles();const lz=$('#lhz');if(lz)lz.textContent=zv.length+' zone'+(zv.length>1?'s':'')+' de chevauchement';
     el.innerHTML=zv.length?zv.map(z=>{const n=S.counts[PFX+'zone:'+z.id];return `<div class="item" data-z="${z.id}"><div class="n">${esc(zoneName(z))}${n?`<span class="badge">💬${n}</span>`:''}</div></div>`}).join(''):'<div class="empty">Aucune zone pour ce type de chevauchement.</div>';
@@ -559,58 +519,6 @@ function refreshList(){
   el.onclick=e=>{const i=e.target.closest('.item');if(i)selectPlan(+i.dataset.p)};
 }
 
-
-/* ====== vue Actes (ACD signés rattachés aux lots) ====== */
-const ACOL=['#2e9e6b','#1f6fd1','#d9342b','#f0a030'];
-const ACLAB=['Un ACD, rattaché','Plusieurs ACD, même titulaire','Plusieurs ACD, titulaires différents','Rattachement incertain (îlot différent ou non lu)'];
-S.aks=new Set([0,1,2,3]);S.alot=null;
-const fmt=n=>Number(n||0).toLocaleString('fr-FR');
-function selectActes(i){
-  S.alot=i;const x=ACTES.lotissements[i];renderSide();applyMap();
-  if(x.bbox)map.fitBounds([[x.bbox[0],x.bbox[1]],[x.bbox[2],x.bbox[3]]],{padding:70,maxZoom:18,duration:900});
-  hint(x.bbox?'Lotissement : '+x.nom:x.nom+' : aucun lot sur la carte');
-}
-window.clearActes=()=>{S.alot=null;renderSide();applyMap();hint('');const b=allBbox(plans);map.fitBounds([[b[0],b[1]],[b[2],b[3]]],{padding:padCarte()})};
-function onActeClick(e){
-  const pr=e.features[0].properties||{};
-  const l=[pr.i?'Îlot '+esc(pr.i):'',pr.l?'Lot '+esc(pr.l):''].filter(Boolean).join(' · ');
-  const lignes=[`<div>${l||'<span class="k">Lot sans numéro</span>'}</div>`,
-    pr.s?`<div><span class="k">Îlot écrit dans l'ACD</span> : ${esc(pr.s)}</div>`:'',
-    `<div><span class="k">ACD sur ce lot</span> : <b>${esc(pr.a)}</b></div>`,
-    pr.y?`<div><span class="k">Année de l'arrêté ACD</span> : ${esc(pr.y)}</div>`:'',
-    pr.t?`<div><span class="k">Demandeur${String(pr.t).includes(' ; ')?'s':''}</span> : <b>${esc(pr.t)}</b></div>`:'',
-    `<div style="margin-top:6px">${tag(ACLAB[pr.k],ACOL[pr.k])}</div>`];
-  infobulle(e.lngLat,esc(pr.n||''),lignes.join(''));
-}
-function actesHTML(){
-  if(!ACTES)return '<div class="sec"><div class="empty">Données des actes indisponibles.</div></div>';
-  const T=ACTES.totaux,tot=T.total||1,non=(T.introuvable||0)+(T.sans_geometrie||0)+(T.ambigu||0)+(T.non_renseigne||0);
-  const nk=[0,1,2,3].map(i=>ACTES.gj.features.filter(f=>f.properties.k===i).length);
-  const seg=[[T.rattache,ACOL[0]],[T.incertain,ACOL[3]],[non,'#9aa5b1']];
-  let det='';
-  if(S.alot!=null){const x=ACTES.lotissements[S.alot];
-    det=`<div class="sec"><div class="fiche"><h2>${esc(x.nom)}</h2><dl>
-      <dt>Lots cités dans les ACD</dt><dd><b>${fmt(x.lignes)}</b></dd>
-      <dt>Rattachés</dt><dd><b>${fmt(x.rattache)}</b></dd>
-      <dt>Rattachement incertain</dt><dd><b>${fmt(x.incertain)}</b></dd>
-      <dt>Lot introuvable sur la carte</dt><dd><b>${fmt(x.introuvable)}</b></dd>
-      ${x.ambigu?`<dt>Ambigus</dt><dd><b>${fmt(x.ambigu)}</b></dd>`:''}
-      ${x.sans_geometrie?`<dt>Lotissement non cartographié</dt><dd><b>${fmt(x.sans_geometrie)}</b></dd>`:''}
-      ${x.non_renseigne?`<dt>Information manquante dans l'ACD</dt><dd><b>${fmt(x.non_renseigne)}</b></dd>`:''}
-      <dt>Lots colorés sur la carte</dt><dd><b>${fmt(x.lots_carte)}</b></dd>
-      ${x.classes?`<dt>Dont plusieurs ACD</dt><dd><b>${fmt(x.classes[1]+x.classes[2])}</b>${x.classes[2]?' ('+fmt(x.classes[2])+' à titulaires différents)':''}</dd>`:''}
-    </dl></div><div style="margin-top:10px"><button class="btn sec2" onclick="clearActes()">✕ Tous les lotissements</button></div></div>
-    <div class="sec"><h3>Commentaires</h3><div id="cmt"></div></div>`;}
-  return `
-  <div class="sec"><div class="kpi kpi-loc"><b>${fmt(T.total)}</b><span>lots cités dans les ACD signés</span></div>
-    <div class="kpis" style="margin-top:8px"><div class="kpi"><b style="color:${ACOL[0]}">${fmt(T.rattache)}</b><span>rattachés à un lot de la carte</span></div><div class="kpi"><b style="color:#c77700">${fmt(T.incertain)}</b><span>rattachement incertain</span></div><div class="kpi"><b style="color:#5f6b78">${fmt(non)}</b><span>non rattachés</span></div></div>
-    <div class="bar">${seg.map(([n,c])=>`<div style="width:${n/tot*100}%;background:${c}"></div>`).join('')}</div>
-    <div style="font-size:12px;color:var(--mut)">Source : ${esc(ACTES.source)}, ${esc(ACTES.periode)}. Non rattachés : ${fmt(T.introuvable)} lots introuvables sur la carte, ${fmt(T.sans_geometrie)} dans un lotissement non cartographié, ${fmt((T.ambigu||0)+(T.non_renseigne||0))} sans lotissement, sans n° de lot ou ambigus. ${ACTES.noms?'Au clic : nom du demandeur.':'Aucun nom publié.'} Aucun n° d'ACD, de titre foncier ni contact n'est publié.</div></div>
-  <div class="sec"><details class="boite" id="dAk" ${S.akOuv?'open':''}><summary class="bh">Filtrer les lots${S.aks.size<4?' · '+S.aks.size+' sur 4':''}<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary><div class="tbx"><div class="chips" id="fAk">${[0,1,2,3].map(i=>`<button class="chip ${S.aks.has(i)?'on':''}" aria-pressed="${S.aks.has(i)}" data-k="${i}"><i style="background:${ACOL[i]}"></i>${ACLAB[i]} <b>${fmt(nk[i])}</b></button>`).join('')}</div></div></details></div>
-  <div class="sec"><h3>Rechercher</h3><input type="search" id="q" aria-label="Rechercher un lotissement cité dans les ACD" placeholder="Nom du lotissement…" value="${esc(S.q)}" autocomplete="off"></div>
-  ${det}
-  <div class="sec"><div class="boite ${S.liste||S.q?'ouverte':''}" id="boite"><button class="bh" id="bh" aria-expanded="${!!(S.liste||S.q)}" aria-controls="list"><span id="lh">Lotissements</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><div class="list" id="list"></div></div></div>`;
-}
 
 /* ====== API commentaires : serveur si disponible, sinon stockage local (hébergement statique) ====== */
 let SERVER=null;
