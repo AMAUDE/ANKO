@@ -579,8 +579,6 @@ function onActeClick(e){
     `<div><span class="k">ACD sur ce lot</span> : <b>${esc(pr.a)}</b></div>`,
     pr.y?`<div><span class="k">Année de l'arrêté ACD</span> : ${esc(pr.y)}</div>`:'',
     pr.t?`<div><span class="k">Demandeur${String(pr.t).includes(' ; ')?'s':''}</span> : <b>${esc(pr.t)}</b></div>`:'',
-    pr.c?`<div><span class="k">N° arrêté ACD</span> : ${esc(pr.c)}</div>`:'',
-    pr.f?`<div><span class="k">N° titre foncier</span> : ${esc(pr.f)}</div>`:'',
     `<div style="margin-top:6px">${tag(ACLAB[pr.k],ACOL[pr.k])}</div>`];
   infobulle(e.lngLat,esc(pr.n||''),lignes.join(''));
 }
@@ -607,7 +605,7 @@ function actesHTML(){
   <div class="sec"><div class="kpi kpi-loc"><b>${fmt(T.total)}</b><span>lots cités dans les ACD signés</span></div>
     <div class="kpis" style="margin-top:8px"><div class="kpi"><b style="color:${ACOL[0]}">${fmt(T.rattache)}</b><span>rattachés à un lot de la carte</span></div><div class="kpi"><b style="color:#c77700">${fmt(T.incertain)}</b><span>rattachement incertain</span></div><div class="kpi"><b style="color:#5f6b78">${fmt(non)}</b><span>non rattachés</span></div></div>
     <div class="bar">${seg.map(([n,c])=>`<div style="width:${n/tot*100}%;background:${c}"></div>`).join('')}</div>
-    <div style="font-size:12px;color:var(--mut)">Source : ${esc(ACTES.source)}, ${esc(ACTES.periode)}. Non rattachés : ${fmt(T.introuvable)} lots introuvables sur la carte, ${fmt(T.sans_geometrie)} dans un lotissement non cartographié, ${fmt((T.ambigu||0)+(T.non_renseigne||0))} sans lotissement, sans n° de lot ou ambigus. ${ACTES.noms?(ACTES.numeros?"Au clic sur un lot : demandeur, n° d'arrêté ACD et n° de titre foncier.":'Au clic sur un lot : nom du demandeur.'):'Aucun nom publié.'} Aucun contact n'est publié.</div></div>
+    <div style="font-size:12px;color:var(--mut)">Source : ${esc(ACTES.source)}, ${esc(ACTES.periode)}. Non rattachés : ${fmt(T.introuvable)} lots introuvables sur la carte, ${fmt(T.sans_geometrie)} dans un lotissement non cartographié, ${fmt((T.ambigu||0)+(T.non_renseigne||0))} sans lotissement, sans n° de lot ou ambigus. ${ACTES.noms?'Au clic : nom du demandeur.':'Aucun nom publié.'} Aucun n° d'ACD, de titre foncier ni contact n'est publié.</div></div>
   <div class="sec"><details class="boite" id="dAk" ${S.akOuv?'open':''}><summary class="bh">Filtrer les lots${S.aks.size<4?' · '+S.aks.size+' sur 4':''}<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary><div class="tbx"><div class="chips" id="fAk">${[0,1,2,3].map(i=>`<button class="chip ${S.aks.has(i)?'on':''}" aria-pressed="${S.aks.has(i)}" data-k="${i}"><i style="background:${ACOL[i]}"></i>${ACLAB[i]} <b>${fmt(nk[i])}</b></button>`).join('')}</div></div></details></div>
   <div class="sec"><h3>Rechercher</h3><input type="search" id="q" aria-label="Rechercher un lotissement cité dans les ACD" placeholder="Nom du lotissement…" value="${esc(S.q)}" autocomplete="off"></div>
   ${det}

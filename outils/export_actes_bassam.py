@@ -1,16 +1,13 @@
 # Exporte la vue « Actes » de la plateforme Grand-Bassam à partir de l'Excel de saisie des ACD
 # et de la carte de rattachement (GeoPackage + vectorisations des scans DU).
 # Usage : python export_actes_bassam.py <dossier GRAND_BASSAM_COMPLET> <dossier de sortie data/bassam> [--noms]
-#   --noms : publie le nom du demandeur au clic.
-#   --numeros : publie aussi le n° d'arrêté ACD et le n° de titre foncier (choix de l'utilisateur, 07/12/2026).
-#   Les contacts ne sont jamais publiés.
+#   --noms : publie le nom du demandeur au clic (jamais n° d'ACD, n° de TF ni contacts).
 # Aucune superficie n'est calculée.
 import sys, os, json, re, collections, unicodedata
 import openpyxl, geopandas as gpd, pandas as pd
 
 BASE, OUT = sys.argv[1], sys.argv[2]
 NOMS = '--noms' in sys.argv
-NUMS = '--numeros' in sys.argv
 XLSX = os.path.join(BASE, 'ANALYSE_SOURCES', 'ACD_GRAND_BASSAM_SAISIE_RATTACHEMENT.xlsx')
 GPKG = os.path.join(BASE, 'ANALYSE_SOURCES', 'ASSEMBLAGE_GRAND_BASSAM_ACTES_v1.gpkg')
 VEC = os.path.join(BASE, '_scans', 'georef', 'vectorisation')
@@ -72,10 +69,6 @@ for oid, lst in par_obj.items():
                  y=' ; '.join(sorted({an(r['Date arrêté ACD']) for r, _ in lst if an(r['Date arrêté ACD'])})))
     if props['is_'] == props['i']: props.pop('is_')
     if NOMS and noms: props['t'] = ' ; '.join(noms)
-    if NUMS:
-        u = lambda c: ' ; '.join(dict.fromkeys(s(r[c]) for r, _ in lst if s(r[c])))
-        if u('N° arrêté ACD'): props['c'] = u('N° arrêté ACD')
-        if u('N° TF'): props['f'] = u('N° TF')
     feats.append(dict(geometry=geo[oid], **props))
 
 gdf = gpd.GeoDataFrame(feats, geometry='geometry', crs=32630).to_crs(4326)
@@ -100,7 +93,7 @@ for lt, c in sorted(synth.items(), key=lambda x: -x[1]['total']):
     if lt in bb.index: e['bbox'] = [round(float(v), 6) for v in bb[lt]]
     L.append(e)
 meta = dict(source='Liste des ACD signés transmis à la Conservation foncière (Direction de la Construction, Grand-Bassam)',
-            periode='juin 2014 à octobre 2026', date_traitement='07/12/2026', noms=NOMS, numeros=NUMS,
+            periode='juin 2014 à octobre 2026', date_traitement='07/12/2026', noms=NOMS,
             totaux=dict(tot), lots_carte=len(gdf), lignes_sans_geometrie=manquants, lotissements=L)
 json.dump(meta, open(os.path.join(OUT, 'actes.json'), 'w', encoding='utf8'), ensure_ascii=False, indent=0)
 print('lots sur la carte', len(gdf), 'classes', gdf.k.value_counts().to_dict(), 'totaux', dict(tot), 'géométrie manquante', manquants)

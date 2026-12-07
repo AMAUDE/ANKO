@@ -2,8 +2,7 @@
 "source": "Liste des ACD signés transmis à la Conservation foncière (Direction de la Construction, Grand-Bassam)",
 "periode": "juin 2014 à octobre 2026",
 "date_traitement": "07/12/2026",
-"noms": true,
-"numeros": true,
+"noms": false,
 "totaux": {
 "non_renseigne": 44,
 "total": 13467,
